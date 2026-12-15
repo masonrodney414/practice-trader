@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Practice Trader</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f3;--card:#fff;--ink:#191919;--dim:#5c5c5c;--line:#dedfdc;--fast:#2a78d6;--slow:#eb6834}
+@media(prefers-color-scheme:dark){:root{--bg:#101110;--card:#191919;--ink:#efefef;--dim:#a6a6a6;--line:#303030;--fast:#3987e5;--slow:#d95926}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:20px 16px 48px;display:grid;gap:16px}
+main>*{min-width:0}
+header,.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:1.25rem;margin:0}h2{font-size:1.05rem;margin:0 0 8px}p{margin:0 0 10px}
+.fake{border:1px solid var(--ink);border-radius:4px;padding:2px 8px;font-size:.85rem;font-weight:600}
+section,details.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px}
+.dim{color:var(--dim);font-size:.92rem}
+button{font:inherit;min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--dim);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true],button.main:enabled{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--fast);outline-offset:2px}
+button.term{all:unset;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+button.term:focus-visible{outline:3px solid var(--fast)}
+#word{font-size:2.6rem;font-weight:750;line-height:1.1;margin:0 0 8px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+dt{color:var(--dim);font-size:.88rem}dd{margin:0;font-size:1.15rem;font-weight:600;font-variant-numeric:tabular-nums}
+#chart{display:block;width:100%;height:300px;touch-action:pan-y}
+#chart text{fill:var(--dim);font-size:12px}#chart .tag{fill:var(--ink);font-weight:700}
+.key{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 12px 8px 0;border-top:1px solid var(--line);white-space:nowrap}th{color:var(--dim);font-weight:500;font-size:.88rem;border:0}
+summary{cursor:pointer;font-weight:600}
+#err{border-color:var(--slow);border-width:2px}
+dialog{max-width:420px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:20px}dialog::backdrop{background:#0008}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Practice Trader</h1><span class="fake">Fake money only</span></header>
+<section id="err" role="alert" hidden></section>
+<nav class="row" style="justify-content:flex-start" id="coins" aria-label="Choose a coin"></nav>
+
+<section aria-labelledby="word">
+  <p class="dim"><span id="coin"></span> right now: <b id="price">loading</b></p>
+  <h2 id="word" aria-live="polite">Loading</h2>
+  <p id="why"></p>
+  <dl id="plan"></dl>
+  <button id="act" class="main" disabled>Loading</button>
+  <p class="dim" id="actnote" style="margin:10px 0 0"></p>
+</section>
+
+<section>
+  <h2>Last 5 days, hour by hour</h2>
+  <p class="dim"><span class="key" style="background:var(--fast)"></span><button class="term" data-t="avg">20-hour average</button> &nbsp; <span class="key" style="background:var(--slow)"></span><button class="term" data-t="avg">50-hour average</button> &nbsp; Hollow bar: price rose. Solid bar: price fell.</p>
+  <svg id="chart" role="img" aria-label="Hourly price chart with buy and sell signals. The same signals are in the table below."></svg>
+  <p class="dim" id="tip" style="min-height:1.5em;margin:6px 0"></p>
+  <details><summary>Signals from the last 30 days</summary><div class="scroll"><table id="sigs"></table></div></details>
+</section>
+
+<section>
+  <h2>Does this rule actually work?</h2>
+  <p id="verdict"></p>
+  <dl id="score"></dl>
+  <p class="dim">Tested on real prices from the last 30 days, putting everything in each time and paying a 0.6% <button class="term" data-t="fee">fee</button> on every buy and sell. Past results don't tell you what happens next.</p>
+</section>
+
+<section>
+  <h2>Your practice account</h2>
+  <dl id="acct"></dl>
+  <div class="scroll"><table id="journal"></table></div>
+</section>
+
+<details class="card" open><summary>Seen videos of people day trading with AI?</summary>
+  <p style="margin-top:10px">Be careful with them. Anyone can show winning trades and leave out the losing ones, and demo accounts can look just like real ones. Many of those videos earn money from selling a course, a bot or a sign-up link.</p>
+  <p>AI can't predict the future. The US regulator warns that promises of guaranteed or unusually high returns are a sign of fraud: <a href="https://www.cftc.gov/LearnAndProtect/AdvisoriesAndArticles/AITradingBots.html" target="_blank" rel="noopener">read the warning</a>.</p>
+  <p style="margin:0"><b>The signals here aren't AI.</b> They come from one simple rule, and the section above shows whether it's winning or losing.</p>
+</details>
+<p class="dim">For learning only, not financial advice. Prices come from Coinbase. Signals update only while this page is open, and your trades are saved only in this browser.</p>
+</main>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><p id="dd"></p><form method="dialog"><button>Got it</button></form></dialog>
+
+<script id="logic">
+const FEE=0.006, START=10000, RISK=0.01, STOP=0.02, DAY_LIMIT=0.03, FAST=20, SLOW=50, FRESH=3, HOUR=3600;
+// Candles: {time (seconds, start of hour), open, high, low, close}, oldest first, finished hours only.
+function avg(c,n,i){ if(i<n-1) return null; let s=0; for(let k=i-n+1;k<=i;k++) s+=c[k].close; return s/n; }
+function signalAt(c,i){
+  if(i<SLOW) return null;
+  const was=avg(c,FAST,i-1)>avg(c,SLOW,i-1), is=avg(c,FAST,i)>avg(c,SLOW,i);
+  return was===is?null:is?'BUY':'SELL';
+}
+function findSignals(c){ const r=[]; for(let i=SLOW;i<c.length;i++){const type=signalAt(c,i); if(type) r.push({i,type,time:c[i].time+HOUR,price:c[i].close});} return r; }
+function advice(c,trade){
+  const sigs=findSignals(c);
+  if(trade) return sigs.some(s=>s.type==='SELL'&&s.time*1000>trade.openedAt)?'SELL':'HOLD';
+  const last=sigs.at(-1);
+  return last&&last.type==='BUY'&&c.length-1-last.i<FRESH?'BUY':'WAIT';
+}
+function plan(price,balance,cash){
+  const stop=price*(1-STOP), lossPer=price*(1+FEE)-stop*(1-FEE);
+  const qty=Math.min(balance*RISK/lossPer, cash/(price*(1+FEE)));
+  return {stop,qty,cost:qty*price*(1+FEE),maxLoss:qty*lossPer};
+}
+function close(t,price,at,why){ return {...t,closedAt:at,exit:price,why,pnl:t.qty*price*(1-FEE)-t.cost}; }
+// shortcut: a stop hit during the hour the trade opened, or over 30 days ago, is missed if the page was closed; fetch minute candles if that matters.
+function settle(t,c){
+  const hit=c.find(k=>k.time*1000>=t.openedAt&&k.low<=t.stop);
+  return hit?close(t,Math.min(hit.open,t.stop),(hit.time+HOUR)*1000,'Hit stop'):t;
+}
+function account(trades,now){
+  const sum=(a,k)=>a.reduce((s,t)=>s+t[k],0), done=trades.filter(t=>t.closedAt), open=trades.filter(t=>!t.closedAt);
+  const balance=START+sum(done,'pnl'), day=new Date(now).toDateString();
+  const today=sum(done.filter(t=>new Date(t.closedAt).toDateString()===day),'pnl'), limit=(balance-today)*DAY_LIMIT;
+  return {balance,cash:balance-sum(open,'cost'),today,limit,locked:today<=-limit,done,open};
+}
+function backtest(c){
+  let cash=1,qty=0,stop=0,cost=0,trades=0,wins=0;
+  const sell=p=>{cash=qty*p*(1-FEE);qty=0;trades++;if(cash>cost)wins++;};
+  for(let i=SLOW+1;i<c.length;i++){
+    const s=signalAt(c,i-1), k=c[i]; // act at the next hour's open, so the test never peeks ahead
+    if(qty&&s==='SELL') sell(k.open);
+    else if(!qty&&s==='BUY'){cost=cash;qty=cash/(k.open*(1+FEE));stop=k.open*(1-STOP);}
+    if(qty&&k.low<=stop) sell(Math.min(k.open,stop));
+  }
+  if(qty) sell(c.at(-1).close);
+  return {rule:cash-1,hold:c.at(-1).close*(1-FEE)/(c[SLOW+1].open*(1+FEE))-1,trades,wins};
+}
+</script>
+<script>
+const COINS={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana'}, API='https://api.exchange.coinbase.com/products/', KEY='practice-trades';
+const TERMS={
+ avg:['Average price','The average of the last 20 (or 50) hourly prices. When the 20-hour average moves above the 50-hour one, prices have been rising lately. That is the BUY signal. Dropping below is the SELL signal.'],
+ stop:['Stop price','Your exit if the trade goes wrong. If the price falls this far, the practice trade closes so a small loss stays small. In real trading, a fast drop can skip past your stop and you lose more.'],
+ fee:['Fee','What an exchange charges each time you buy or sell. Fees apply even when you lose, so trading often can wipe out small wins. Real fees vary; this app assumes 0.6%.'],
+ risk:['Most you should lose','The loss if the price falls to your stop, fees included. The app keeps it near 1% of your account, so one bad trade can\'t wipe you out.'],
+ limit:['Daily loss limit','After losing 3% in one day, new trades are locked until tomorrow. Trying to win money back quickly is how small losses become big ones.']};
+const $=id=>document.getElementById(id), term=(k,s)=>`<button class="term" data-t="${k}">${s}</button>`;
+const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'}), signed=n=>(n>0?'+':'')+usd(n), pct=n=>(n>0?'+':'')+(n*100).toFixed(1)+'%';
+const when=ms=>new Date(ms).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const cells=o=>o.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+const put=(id,html)=>{const e=$(id); if(e._h!==html){e._h=html;e.innerHTML=html;}}; // only touch what changed, so keyboard focus survives
+let coin='BTC', candles={}, prices={}, tried={}, saveFailed=false, trades=load();
+
+function load(){
+  let raw; try{raw=localStorage.getItem(KEY); return raw?JSON.parse(raw):[];}
+  catch{ try{localStorage.setItem(KEY+'-backup',raw);}catch{} return []; }
+}
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(trades));saveFailed=false;}catch{saveFailed=true;} }
+async function get(path){ const r=await fetch(API+path,{cache:'no-store',signal:AbortSignal.timeout(9000)}); if(!r.ok) throw Error(r.status); return r.json(); }
+async function loadCandles(c){
+  const end=Math.floor(Date.now()/1000/HOUR)*HOUR, size=299*HOUR, seen=new Map();
+  for(let p=0;p<3;p++){
+    const to=end-p*300*HOUR;
+    for(const [time,low,high,open,close] of await get(`${c}-USD/candles?granularity=${HOUR}&start=${to-size}&end=${to}`)) seen.set(time,{time,low,high,open,close});
+  }
+  const rows=[...seen.values()].filter(k=>k.time+HOUR<=Date.now()/1000).sort((a,b)=>a.time-b.time).slice(-(720+SLOW+1));
+  if(rows.length<=SLOW+1) throw Error('not enough prices');
+  candles[c]=rows;
+}
+const freshPrice=c=>prices[c]&&Date.now()-prices[c].at<30000;
+const freshCandles=c=>candles[c]&&Date.now()/1000-candles[c].at(-1).time<2*HOUR+300;
+let busy=false;
+async function tick(){
+  if(busy) return; busy=true;
+  try{
+    await Promise.allSettled(Object.keys(COINS).map(async c=>{ const p=Number((await get(c+'-USD/ticker')).price); if(p>0) prices[c]={p,at:Date.now()}; }));
+    for(const c in COINS){
+      const old=!candles[c]||Date.now()/1000-candles[c].at(-1).time>=2*HOUR;
+      if(old&&Date.now()-(tried[c]||0)>60000){ tried[c]=Date.now(); try{await loadCandles(c);}catch{} render(); }
+    }
+    let changed=false;
+    trades=trades.map(t=>{
+      if(t.closedAt) return t;
+      let n=candles[t.coin]?settle(t,candles[t.coin]):t;
+      if(!n.closedAt&&freshPrice(t.coin)&&prices[t.coin].p<=t.stop) n=close(t,prices[t.coin].p,Date.now(),'Hit stop');
+      changed||=n!==t; return n;
+    });
+    if(changed) save();
+  } finally { busy=false; render(); }
+}
+function render(){
+  const now=Date.now(), c=candles[coin], live=freshPrice(coin), price=prices[coin]?.p, a=account(trades,now), trade=a.open.find(t=>t.coin===coin);
+  for(const b of $('coins').children) b.setAttribute('aria-pressed',b.dataset.c===coin);
+  $('coin').textContent=COINS[coin]; $('price').textContent=price?usd(price)+(live?'':' (old)'):'loading';
+  const problems=[];
+  if(tried[coin]&&!busy&&(!live||!freshCandles(coin))) problems.push('Prices aren\'t updating, so signals may be out of date. Check your internet. The page keeps retrying.');
+  if(saveFailed) problems.push('This browser isn\'t saving your trades. They\'ll be lost when you close the page.');
+  $('err').hidden=!problems.length; if($('err').textContent!==problems.join(' ')) $('err').textContent=problems.join(' ');
+
+  put('acct',cells([['Balance (closed trades)',usd(a.balance)],['Fake cash free',usd(a.cash)],['Today',signed(a.today)],[term('limit','Daily loss limit'),a.locked?'Reached, locked':usd(a.limit)],['Winning trades',a.done.length?`${a.done.filter(t=>t.pnl>0).length} of ${a.done.length}`:'None yet']]));
+  put('journal',trades.length?'<tr><th>Opened<th>Coin<th>Bought at<th>Sold at<th>Result<th>How it ended</tr>'+[...trades].reverse().map(t=>`<tr><td>${when(t.openedAt)}<td>${t.coin}<td>${usd(t.entry)}<td>${t.closedAt?usd(t.exit):'-'}<td>${t.closedAt?signed(t.pnl):'-'}<td>${t.closedAt?t.why:'Still open'}</tr>`).join(''):'<tr><td class="dim">No trades yet. Wait for a BUY signal.</tr>');
+  if(!c) return;
+
+  const word=advice(c,trade), up=avg(c,FAST,c.length-1)>avg(c,SLOW,c.length-1), btn=$('act');
+  $('word').textContent=word; document.title=`${word} ${coin} | Practice Trader`;
+  $('why').textContent={
+    BUY:'The 20-hour average just moved above the 50-hour average, so the price has started trending up. It may not last.',
+    SELL:'The 20-hour average dropped below the 50-hour average after you bought. The upward trend the rule was following is over.',
+    HOLD:'You own this one. The rule says keep it until a SELL signal or your stop price.',
+    WAIT:up?'The price has been trending up, but the BUY signal was a while ago. The rule says don\'t chase it. Wait for the next one.':'The price has been trending down. The rule says stay out until it turns up.'}[word];
+  let note='';
+  if(trade){
+    put('plan',cells([['You bought at',usd(trade.entry)],[term('stop','Stop price'),usd(trade.stop)],['If you sold now',price?signed(close(trade,price,now,'').pnl):'-']]));
+    btn.textContent='Sell practice trade'; btn.disabled=!live; note=live?'':'Waiting for a live price.';
+  } else if(word==='BUY'&&price){
+    const p=plan(price,a.balance,a.cash);
+    put('plan',cells([['Buy near',usd(price)],[term('stop','Stop price'),usd(p.stop)],['Fake money used',usd(p.cost)],[term('risk','Most you should lose'),usd(p.maxLoss)]]));
+    btn.textContent='Take practice trade';
+    note=a.locked?'You hit today\'s loss limit. New trades unlock tomorrow.':!live||!freshCandles(coin)?'Waiting for live prices.':p.cost<1?'No fake cash is free. Close another trade first.':'You can also skip it. Doing nothing is a valid choice.';
+    btn.disabled=a.locked||!live||!freshCandles(coin)||p.cost<1;
+  } else {
+    put('plan',''); btn.textContent='No trade right now'; btn.disabled=true;
+    note='Signals usually come a few times a week for each coin, so waiting is normal.';
+  }
+  $('actnote').textContent=note;
+
+  const b=backtest(c);
+  const compare=b.rule>b.hold?'It did better than buying once and holding.':'Buying once and holding did better.';
+  $('verdict').textContent=(b.rule<0?`No, not lately. Following every ${COINS[coin]} signal would have lost money. `:b.rule>0?`It made money on ${COINS[coin]} this month, but one month is too short to trust. `:'There were no completed trades this month. ')+compare;
+  put('score',cells([['Following the rule',pct(b.rule)],['Just holding the coin',pct(b.hold)],['Winning trades',`${b.wins} of ${b.trades}`]]));
+  const sigs=findSignals(c).reverse();
+  put('sigs','<tr><th>Time<th>Signal<th>Price</tr>'+(sigs.map(s=>`<tr><td>${when(s.time*1000)}<td>${s.type}<td>${usd(s.price)}</tr>`).join('')||'<tr><td>None</tr>'));
+  draw(c);
+}
+let view=null;
+function draw(c){
+  const svg=$('chart'), W=svg.clientWidth, H=300, n=Math.min(120,c.length-SLOW), from=c.length-n, R=72, T=22, B=24, key=coin+c.at(-1).time+W;
+  if(view?.key===key||!W) return;
+  const rows=c.slice(from), f=rows.map((_,k)=>avg(c,FAST,from+k)), s=rows.map((_,k)=>avg(c,SLOW,from+k));
+  const lo=Math.min(...rows.map(k=>k.low),...f,...s), hi=Math.max(...rows.map(k=>k.high),...f,...s);
+  const step=(W-R)/n, x=k=>k*step+step/2, y=p=>T+(hi-p)/(hi-lo||1)*(H-T-B), bw=Math.max(1,step-2);
+  const line=(v,col)=>`<polyline fill="none" stroke="var(--${col})" stroke-width="2" points="${v.map((p,k)=>x(k)+','+y(p)).join(' ')}"/>`;
+  let o='';
+  for(let g=0;g<4;g++){const p=lo+(hi-lo)*g/3; o+=`<line x1="0" x2="${W-R}" y1="${y(p)}" y2="${y(p)}" stroke="var(--line)"/><text x="${W-R+6}" y="${y(p)+4}">${usd(p)}</text>`;}
+  rows.forEach((k,i)=>{
+    if(i&&new Date(k.time*1000).getHours()===0&&x(i)<W-R-40) o+=`<text x="${x(i)}" y="${H-6}">${new Date(k.time*1000).toLocaleDateString([],{month:'short',day:'numeric'})}</text>`;
+    o+=`<line x1="${x(i)}" x2="${x(i)}" y1="${y(k.high)}" y2="${y(k.low)}" stroke="var(--dim)"/><rect x="${x(i)-bw/2}" width="${bw}" y="${y(Math.max(k.open,k.close))}" height="${Math.max(1,Math.abs(y(k.open)-y(k.close)))}" stroke="var(--dim)" fill="${k.close>=k.open?'var(--card)':'var(--dim)'}"/>`;
+  });
+  o+=line(f,'fast')+line(s,'slow');
+  findSignals(c).filter(g=>g.i>=from).forEach(g=>{
+    const i=g.i-from, buy=g.type==='BUY', yy=buy?Math.min(H-B-18,y(c[g.i].low)+6):Math.max(T+2,y(c[g.i].high)-6), d=buy?9:-9, tx=Math.min(W-R-18,Math.max(18,x(i)));
+    o+=`<path d="M${x(i)} ${yy}l-6 ${d}h12z" fill="var(--ink)" stroke="var(--card)"/><text class="tag" text-anchor="middle" x="${tx}" y="${buy?yy+21:yy-12}">${g.type}</text>`;
+  });
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=o+`<line id="cross" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
+  view={key,rows,step,x}; $('tip').textContent='Point at or tap the chart to see a price.';
+}
+function point(e){
+  if(!view) return;
+  const i=Math.floor((e.clientX-$('chart').getBoundingClientRect().left)/view.step), k=view.rows[i]; if(!k) return;
+  const l=$('cross'); l.setAttribute('x1',view.x(i)); l.setAttribute('x2',view.x(i)); l.setAttribute('visibility','visible');
+  $('tip').textContent=`${when(k.time*1000)}: started ${usd(k.open)}, ended ${usd(k.close)}, high ${usd(k.high)}, low ${usd(k.low)}`;
+}
+$('chart').addEventListener('pointermove',point); $('chart').addEventListener('pointerdown',point);
+for(const c in COINS){ const b=document.createElement('button'); b.dataset.c=c; b.textContent=COINS[c]; b.onclick=()=>{coin=c;render();}; $('coins').append(b); }
+$('act').onclick=()=>{
+  const now=Date.now(), a=account(trades,now), open=a.open.find(t=>t.coin===coin);
+  if(!freshPrice(coin)||!candles[coin]) return render();
+  const price=prices[coin].p;
+  if(open) trades=trades.map(t=>t===open?close(t,price,now,'You sold'):t);
+  else { if(a.locked||!freshCandles(coin)||advice(candles[coin])!=='BUY') return render(); const p=plan(price,a.balance,a.cash); if(p.cost<1) return render(); trades=[...trades,{coin,entry:price,openedAt:now,stop:p.stop,qty:p.qty,cost:p.cost}]; }
+  save(); render();
+};
+document.addEventListener('click',e=>{ const t=TERMS[e.target.dataset?.t]; if(t){ $('dt').textContent=t[0]; $('dd').textContent=t[1]; $('dlg').showModal(); } });
+addEventListener('storage',e=>{ if(e.key===KEY){trades=load();render();} });
+addEventListener('resize',render);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tick(); });
+render(); tick(); setInterval(tick,10000);
+</script>
+</body>
+</html>
